@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>پانسیون هوشمند کنکوری | نسخه نهایی</title>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #151e32;
+      --card-inner: #0f172a;
+      --border: #293548;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 14px;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px;
+      padding-bottom: 14px; margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 1.3rem; color: var(--primary); font-weight: 800; }
+    .header-badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .badge {
+      padding: 5px 12px; border-radius: 99px; font-size: 0.8rem; font-weight: 600;
+      background: var(--card); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .badge.clickable { cursor: pointer; }
+    .badge.focused { background: #064e3b; color: #6ee7b7; border-color: var(--success); }
+    .badge.alert { background: #7f1d1d; color: #fca5a5; border-color: var(--danger); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--muted); }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin: 5px 0; font-variant-numeric: tabular-nums; }
+    .progress-track { width: 100%; height: 7px; background: var(--card-inner); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.35s ease; }
+
+    .main-grid { display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .col { display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px;
+      border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; gap: 8px; flex-wrap: wrap;
+    }
+    .card h2 { margin: 0; font-size: 1.02rem; color: #e2e8f0; }
+
+    .video-box {
+      position: relative; width: 100%; aspect-ratio: 4/3;
+      background: #020617; border-radius: 12px; overflow: hidden;
+      border: 2px solid var(--border); transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .video-box.focused-border { border-color: var(--success); }
+    .video-box.alert-border { border-color: var(--danger); box-shadow: 0 0 20px rgba(239,68,68,0.45); }
+    #camCanvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #rawVideo { display: none; }
+    .overlay-msg {
+      position: absolute; bottom: 8px; left: 8px; right: 8px;
+      background: rgba(11, 17, 32, 0.88); backdrop-filter: blur(4px);
+      padding: 8px 10px; border-radius: 10px; font-size: 0.82rem; text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 500px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    button {
+      padding: 9px 13px; border-radius: 10px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.86rem; transition: 0.2s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary-dark); color: #fff; }
+    .btn-success { background: var(--success); color: #022c22; }
+    .btn-warn { background: var(--warn); color: #451a03; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-ghost { background: var(--card-inner); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card-inner);
+      color: var(--text); font-size: 0.86rem; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+
+    .cam-settings {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: var(--card-inner); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .slider-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+    .check-label {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.8rem; color: #cbd5e1; cursor: pointer; user-select: none;
+    }
+    .check-label input { width: 15px; height: 15px; accent-color: var(--primary); }
+
+    .mode-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .mode-tabs button { flex: 1; background: var(--card-inner); color: var(--muted); border: 1px solid var(--border); font-size: 0.8rem; padding: 8px 6px; }
+    .mode-tabs button.active { background: var(--primary-dark); color: #fff; border-color: var(--primary); }
+
+    .timer-display {
+      font-size: 3.1rem; font-weight: 800; text-align: center;
+      margin: 12px 0; letter-spacing: 2px; color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-list { display: flex; flex-direction: column; gap: 10px; }
+    .chart-row { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; }
+    .chart-meta { display: flex; justify-content: space-between; color: #cbd5e1; }
+
+    .list-box {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 230px; overflow-y: auto; padding-left: 3px;
+    }
+    .task-item, .log-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--card-inner); padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 0.84rem;
+    }
+    .log-item { border-right: 4px solid var(--primary); }
+    .task-item.done span { text-decoration: line-through; color: var(--muted); }
+    .tag {
+      display: inline-block; padding: 2px 6px; border-radius: 6px;
+      font-size: 0.72rem; background: #1e293b; color: #7dd3fc; margin-left: 4px;
+    }
+
+    #toast {
+      position: fixed; bottom: 18px; left: 18px; right: 18px; max-width: 420px; z-index: 9999;
+      background: #1e293b; color: #fff; border: 1px solid var(--primary);
+      padding: 11px 16px; border-radius: 12px; font-size: 0.86rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      opacity: 0; transform: translateY(20px); pointer-events: none; transition: 0.3s ease;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    .empty-msg { color: var(--muted); font-size: 0.83rem; text-align: center; padding: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand"><h1>🎯 پانسیون هوشمند کنکوری</h1></div>
+      <div class="header-badges">
+        <div id="konkurBadge" class="badge clickable">⏳ روزشمار کنکور ✎</div>
+        <div id="focusScoreBadge" class="badge">🧠 تمرکز: ۱۰۰٪</div>
+        <div id="statusBadge" class="badge">آماده شروع</div>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>⏱️ مطالعه امروز</span>
+          <span id="goalHoursLabel" style="cursor:pointer; color:var(--primary);">هدف: ۸ ساعت ✎</span>
+        </div>
+        <div id="todayTimeVal" class="kpi-val">00:00:00</div>
+        <div class="progress-track"><div id="timeProgress" class="progress-fill" style="width:0%; background:var(--primary);"></div></div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>📝 تست‌های امروز</span>
+          <span id="goalTestsLabel" style="cursor:pointer; color:var(--purple);">هدف: ۱۰۰ تست ✎</span>
+        </div>
+        <div id="todayTestsVal" class="kpi-val">0 تست</div>
+        <div class="progress-track"><div id="testsProgress" class="progress-fill" style="width:0%; background:var(--purple);"></div></div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>🚨 حواس‌پرتی امروز</span>
+          <span>تعداد هشدارها</span>
+        </div>
+        <div id="distractionCountVal" class="kpi-val" style="color:var(--warn);">0 بار</div>
+        <div style="font-size:0.75rem; color:var(--muted);">ثبت خودکار خروج از کادر</div>
+      </div>
+
+      <div class="kpi-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="kpi-top">
+          <span>📤 گزارش به مشاور</span>
+          <span>آماده ارسال</span>
+        </div>
+        <button id="copyReportBtn" class="btn-primary" style="width:100%; margin-top:6px;">📋 کپی گزارش امروز</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>🎥 ناظر هوشمند تمرکز</h2>
+            <button id="calibrateBtn" class="btn-ghost btn-sm" disabled>📐 ثبت زاویه کتاب</button>
+          </div>
+
+          <div class="video-box" id="videoBox">
+            <video id="rawVideo" playsinline muted autoplay></video>
+            <canvas id="camCanvas" width="320" height="240"></canvas>
+            <div id="overlayMsg" class="overlay-msg">دکمه «روشن کردن ناظر» را بزنید. تصویر شما هیچ‌جا ذخیره نمی‌شود.</div>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <button id="toggleCamBtn" class="btn-primary" style="flex:1;">🎥 روشن کردن ناظر</button>
+            <button id="noiseBtn" class="btn-ghost">🌧️ نویز باران: خاموش</button>
+          </div>
+
+          <div class="cam-settings">
+            <div class="slider-row">
+              <span>☀️ روشنایی:</span>
+              <input type="range" id="brightnessSlider" min="70" max="220" value="120">
+              <span id="brightnessVal" style="width:36px;">120%</span>
+            </div>
+            <div class="slider-row">
+              <span>🌓 کنتراست:</span>
+              <input type="range" id="contrastSlider" min="80" max="200" value="115">
+              <span id="contrastVal" style="width:36px;">115%</span>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label style="font-size:0.76rem; color:var(--muted);">تاخیر هشدار:</label>
+                <select id="thresholdSelect">
+                  <option value="3">۳ ثانیه (سخت‌گیر)</option>
+                  <option value="5" selected>۵ ثانیه (استاندارد)</option>
+                  <option value="8">۸ ثانیه (متعادل)</option>
+                  <option value="12">۱۲ ثانیه (راحت)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:0.76rem; color:var(--muted);">حساسیت چرخش سر:</label>
+                <select id="sensitivitySelect">
+                  <option value="0.26">بالا (دقیق)</option>
+                  <option value="0.34" selected>متوسط (پیشنهادی)</option>
+                  <option value="0.44">کم (وب‌کم ضعیف)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;">
+              <label class="check-label"><input type="checkbox" id="soundToggle" checked> بوق هشدار</label>
+              <label class="check-label"><input type="checkbox" id="autoPauseToggle" checked> مکث خودکار تایمر</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>📊 نمودار مطالعه امروز</h2></div>
+          <div id="subjectChart" class="chart-list"><div class="empty-msg">هنوز مطالعه‌ای ثبت نشده است.</div></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <h2>⏱️ تایمر و ثبت پارت</h2>
+            <div id="customMinBox" style="display:none; align-items:center; gap:6px; font-size:0.8rem;">
+              <span>مدت (دقیقه):</span>
+              <input type="number" id="customMinutes" value="45" min="1" max="180" style="width:68px; padding:5px 8px;">
+            </div>
+          </div>
+
+          <div class="mode-tabs">
+            <button id="modeStopwatch" class="active">کرنومتر آزاد</button>
+            <button id="modePomodoro">پارت کنکوری</button>
+            <button id="modeExam">تست زمان‌دار</button>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:10px;">
+            <input type="text" id="subjectInput" list="konkurSubjects" placeholder="نام درس (مثلاً: زیست)" />
+            <datalist id="konkurSubjects">
+              <option value="زیست‌شناسی"><option value="شیمی"><option value="فیزیک"><option value="ریاضی">
+              <option value="هندسه"><option value="گسسته"><option value="ادبیات"><option value="عربی">
+              <option value="دین و زندگی"><option value="زبان انگلیسی"><option value="فلسفه و منطق"><option value="اقتصاد">
+            </datalist>
+            <input type="text" id="topicInput" placeholder="مبحث (مثلاً: فصل ۳)" />
+          </div>
+
+          <div class="grid-2">
+            <select id="studyTypeSelect">
+              <option value="مطالعه تشریحی">📖 مطالعه و درسنامه</option>
+              <option value="تست آموزشی">✏️ تست آموزشی</option>
+              <option value="تست زمان‌دار">⏱️ تست زمان‌دار</option>
+              <option value="مرور و خلاصه‌خوانی">🔁 مرور و جمع‌بندی</option>
+              <option value="تحلیل آزمون">🔍 تحلیل آزمون</option>
+            </select>
+            <input type="number" id="testCountInput" min="0" placeholder="تعداد تست (اختیاری)" />
+          </div>
+
+          <div id="timerDisplay" class="timer-display">00:00:00</div>
+
+          <div class="row" style="justify-content:center;">
+            <button id="startBtn" class="btn-success" style="min-width:120px;">▶️ شروع</button>
+            <button id="pauseBtn" class="btn-warn" disabled>⏸️ مکث</button>
+            <button id="finishBtn" class="btn-danger" disabled>✅ پایان و ثبت</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>📌 برنامه امروز</h2></div>
+          <div class="row" style="margin-bottom:10px;">
+            <input type="text" id="taskInput" placeholder="مثلاً: ۴۰ تست شیمی..." style="flex:1;" />
+            <button id="addTaskBtn" class="btn-primary">➕ افزودن</button>
+          </div>
+          <div id="taskList" class="list-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📜 پارت‌های ثبت‌شده امروز</h2>
+            <div class="row">
+              <button id="exportBtn" class="btn-ghost btn-sm">💾 بکاپ</button>
+              <button id="clearTodayBtn" class="btn-ghost btn-sm" style="color:#fca5a5;">🗑️ پاک کردن</button>
+            </div>
+          </div>
+          <div id="logList" class="list-box"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'konkur_pansion_v3';
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { goalHours: 8, goalTests: 100, konkurDate: '', logs: [], tasks: [], distractionsByDay: {}, calibration: null };
+    }
+
+    let state = loadState();
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function formatTime(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    // Wake Lock برای روشن ماندن صفحه گوشی حین مطالعه
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      } catch (e) {}
+    }
+    function releaseWakeLock() {
+      try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+    }
+
+    // صداها
+    let audioCtx = null, noiseNode = null, noiseActive = false;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playBeep(freq = 680, duration = 0.25) {
+      if (!document.getElementById('soundToggle').checked) return;
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + duration);
+    }
+
+    document.getElementById('noiseBtn').onclick = () => {
+      ensureAudio();
+      const btn = document.getElementById('noiseBtn');
+      if (noiseActive) {
+        if (noiseNode) { try { noiseNode.stop(); } catch(e){} noiseNode = null; }
+        noiseActive = false;
+        btn.textContent = '🌧️ نویز باران: خاموش';
+        btn.className = 'btn-ghost';
+        return;
+      }
+      const bufferSize = audioCtx.sampleRate * 4;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = ((lastOut + 0.02 * white) / 1.02) * 2.4;
+        lastOut = data[i] / 2.4;
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer; source.loop = true;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 420;
+      const gain = audioCtx.createGain(); gain.gain.value = 0.25;
+      source.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      source.start();
+      noiseNode = source; noiseActive = true;
+      btn.textContent = '🌧️ نویز باران: روشن';
+      btn.className = 'btn-purple';
+    };
+
+    // تایمر
+    let timerMode = 'stopwatch', isRunning = false, isAutoPaused = false;
+    let elapsedSeconds = 0, targetSeconds = 45 * 60, lastTickTime = 0, timerLoop = null;
+    let sessionFocusedTicks = 0, sessionTotalTicks = 0;
+
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const finishBtn = document.getElementById('finishBtn');
+    const customMinBox = document.getElementById('customMinBox');
+    const customMinutesInput = document.getElementById('customMinutes');
+    const statusBadge = document.getElementById('statusBadge');
+
+    function updateTimerUI() {
+      timerDisplay.textContent = timerMode === 'stopwatch'
+        ? formatTime(elapsedSeconds)
+        : formatTime(Math.max(0, targetSeconds - elapsedSeconds));
+    }
+
+    function setMode(m, defaultMin) {
+      if (isRunning || elapsedSeconds > 0) return showToast('ابتدا پارت فعلی را ثبت یا تمام کنید.');
+      timerMode = m;
+      ['modeStopwatch', 'modePomodoro', 'modeExam'].forEach(id => document.getElementById(id).classList.remove('active'));
+      if (m === 'stopwatch') {
+        document.getElementById('modeStopwatch').classList.add('active');
+        customMinBox.style.display = 'none';
+      } else {
+        document.getElementById(m === 'pomodoro' ? 'modePomodoro' : 'modeExam').classList.add('active');
+        customMinBox.style.display = 'flex';
+        customMinutesInput.value = defaultMin;
+        targetSeconds = defaultMin * 60;
+      }
+      updateTimerUI();
+    }
+    document.getElementById('modeStopwatch').onclick = () => setMode('stopwatch', 0);
+    document.getElementById('modePomodoro').onclick = () => setMode('pomodoro', 45);
+    document.getElementById('modeExam').onclick = () => setMode('exam', 20);
+    customMinutesInput.onchange = () => {
+      const val = Math.max(1, Math.min(180, Number(customMinutesInput.value) || 45));
+      customMinutesInput.value = val; targetSeconds = val * 60; updateTimerUI();
+    };
+
+    function startTimer() {
+      ensureAudio();
+      requestWakeLock();
+      if (timerMode !== 'stopwatch' && elapsedSeconds === 0) {
+        targetSeconds = (Number(customMinutesInput.value) || 45) * 60;
+      }
+      isRunning = true; isAutoPaused = false; lastTickTime = Date.now();
+      startBtn.disabled = true; pauseBtn.disabled = false; finishBtn.disabled = false;
+      statusBadge.textContent = 'در حال مطالعه 📖'; statusBadge.className = 'badge focused';
+
+      clearInterval(timerLoop);
+      timerLoop = setInterval(() => {
+        if (!isRunning || isAutoPaused) { lastTickTime = Date.now(); return; }
+        const now = Date.now();
+        const delta = Math.floor((now - lastTickTime) / 1000);
+        if (delta >= 1) {
+          elapsedSeconds += delta;
+          lastTickTime += delta * 1000;
+          updateTimerUI();
+          if (timerMode !== 'stopwatch' && elapsedSeconds >= targetSeconds) {
+            playBeep(880, 0.5);
+            showToast('🎉 زمان این پارت تمام شد و ثبت گردید!');
+            finishSession();
+          }
+        }
+      }, 250);
+    }
+
+    function pauseTimer(manual = true) {
+      isRunning = false; isAutoPaused = false;
+      clearInterval(timerLoop);
+      releaseWakeLock();
+      startBtn.disabled = false; pauseBtn.disabled = true;
+      if (manual) {
+        distractedSince = null;
+        videoBox.classList.remove('alert-border', 'focused-border');
+        statusBadge.textContent = 'متوقف شده ⏸️'; statusBadge.className = 'badge';
+      }
+    }
+
+    function finishSession() {
+      const recordedSec = elapsedSeconds;
+      pauseTimer(true);
+      if (recordedSec >= 5) {
+        const subject = document.getElementById('subjectInput').value.trim() || 'مطالعه عمومی';
+        const topic = document.getElementById('topicInput').value.trim() || 'بدون مبحث';
+        const type = document.getElementById('studyTypeSelect').value;
+        const tests = Math.max(0, parseInt(document.getElementById('testCountInput').value, 10) || 0);
+        state.logs.unshift({
+          id: Date.now(), day: getTodayKey(), subject, topic, type, tests, seconds: recordedSec,
+          timeStr: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveState();
+        document.getElementById('testCountInput').value = '';
+        showToast(`✅ پارت «${subject}» ثبت شد!`);
+      }
+      elapsedSeconds = 0; finishBtn.disabled = true;
+      statusBadge.textContent = 'آماده پارت بعدی'; statusBadge.className = 'badge';
+      updateTimerUI(); renderAll();
+    }
+    startBtn.onclick = startTimer;
+    pauseBtn.onclick = () => pauseTimer(true);
+    finishBtn.onclick = finishSession;
+
+    // ناظر هوشمند
+    const rawVideo = document.getElementById('rawVideo');
+    const camCanvas = document.getElementById('camCanvas');
+    const ctx = camCanvas.getContext('2d', { willReadFrequently: true });
+    const videoBox = document.getElementById('videoBox');
+    const overlayMsg = document.getElementById('overlayMsg');
+    const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const calibrateBtn = document.getElementById('calibrateBtn');
+    const brightnessSlider = document.getElementById('brightnessSlider');
+    const contrastSlider = document.getElementById('contrastSlider');
+    brightnessSlider.oninput = () => document.getElementById('brightnessVal').textContent = brightnessSlider.value + '%';
+    contrastSlider.oninput = () => document.getElementById('contrastVal').textContent = contrastSlider.value + '%';
+
+    let camStream = null, camActive = false, faceMesh = null, isProcessingAI = false;
+    let lastAITime = 0, animFrameId = null, latestPose = null;
+    let distractedSince = null, countedCurrentDistraction = false, lastBeepTime = 0;
+
+    calibrateBtn.onclick = () => {
+      if (!latestPose) return showToast('صورت هنوز شناسایی نشده! نور را تنظیم کنید.');
+      state.calibration = { yaw: latestPose.yaw, pitch: latestPose.pitch };
+      saveState();
+      showToast('📐 زاویه کتاب شما ثبت شد!');
+    };
+
+    function onFaceResults(results) {
+      isProcessingAI = false;
+      const now = Date.now();
+      let faceDetected = false, isFocused = false, reason = '';
+
+      if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+        faceDetected = true;
+        const lm = results.multiFaceLandmarks[0];
+        const nose = lm[1], leftCheek = lm[234], rightCheek = lm[454], forehead = lm[10], chin = lm[152];
+        const faceW = Math.abs(rightCheek.x - leftCheek.x) || 0.01;
+        const faceH = Math.abs(chin.y - forehead.y) || 0.01;
+        const yaw = (nose.x - (leftCheek.x + rightCheek.x) / 2) / faceW;
+        const pitch = (nose.y - forehead.y) / faceH;
+        latestPose = { yaw, pitch };
+
+        const baseYaw = state.calibration ? state.calibration.yaw : 0;
+        const basePitch = state.calibration ? state.calibration.pitch : 0.55;
+        const tol = Number(document.getElementById('sensitivitySelect').value);
+
+        if (Math.abs(yaw - baseYaw) > tol) {
+          isFocused = false; reason = 'سرت رو برگردوندی! برگرد روی کتاب 👀';
+        } else if (state.calibration && Math.abs(pitch - basePitch) > tol * 1.45) {
+          isFocused = false; reason = 'زاویه سرت از روی کتاب خارج شد 📚';
+        } else {
+          isFocused = true;
+        }
+      } else {
+        latestPose = null; isFocused = false; reason = 'توی کادر نیستی! برگرد پشت میز 🚨';
+      }
+
+      if (!isRunning) {
+        overlayMsg.textContent = faceDetected
+          ? '✅ صورت شناسایی شد! تایمر را بزنید یا زاویه کتاب را ثبت کنید.'
+          : '🔍 صورت در کادر نیست. روشنایی را کمی زیاد کنید.';
+        videoBox.classList.remove('alert-border', 'focused-border');
+        return;
+      }
+
+      sessionTotalTicks++;
+      const thresholdMs = Number(document.getElementById('thresholdSelect').value) * 1000;
+      const autoPause = document.getElementById('autoPauseToggle').checked;
+
+      if (isFocused) {
+        sessionFocusedTicks++; distractedSince = null; countedCurrentDistraction = false;
+        if (isAutoPaused) { isAutoPaused = false; lastTickTime = Date.now(); showToast('خوش برگشتی! تایمر ادامه یافت ▶️'); }
+        videoBox.classList.remove('alert-border'); videoBox.classList.add('focused-border');
+        overlayMsg.textContent = '✅ تمرکز عالیه! ادامه بده...';
+        statusBadge.textContent = 'در حال مطالعه 📖'; statusBadge.className = 'badge focused';
+      } else {
+        if (!distractedSince) distractedSince = now;
+        const elapsedDist = now - distractedSince;
+        if (elapsedDist >= thresholdMs) {
+          videoBox.classList.remove('focused-border'); videoBox.classList.add('alert-border');
+          overlayMsg.textContent = `⚠️ هشدار: ${reason}`;
+          statusBadge.textContent = autoPause ? 'مکث خودکار ⚠️' : 'حواس‌پرتی! ⚠️';
+          statusBadge.className = 'badge alert';
+          if (autoPause && !isAutoPaused) isAutoPaused = true;
+          if (!countedCurrentDistraction) {
+            countedCurrentDistraction = true;
+            const today = getTodayKey();
+            state.distractionsByDay[today] = (state.distractionsByDay[today] || 0) + 1;
+            saveState(); renderStats();
+          }
+          if (now - lastBeepTime > 2600) { playBeep(640, 0.28); lastBeepTime = now; }
+        } else {
+          overlayMsg.textContent = `⏳ ${reason} (${Math.ceil((thresholdMs - elapsedDist) / 1000)} ثانیه)`;
+        }
+      }
+      if (sessionTotalTicks > 0) {
+        document.getElementById('focusScoreBadge').textContent = `🧠 تمرکز: ${Math.round((sessionFocusedTicks / sessionTotalTicks) * 100)}٪`;
+      }
+    }
+
+    function renderCameraLoop() {
+      if (!camActive) return;
+      if (rawVideo.readyState >= 2) {
+        ctx.save();
+        ctx.filter = `brightness(${brightnessSlider.value}%) contrast(${contrastSlider.value}%)`;
+        ctx.translate(camCanvas.width, 0); ctx.scale(-1, 1);
+        ctx.drawImage(rawVideo, 0, 0, camCanvas.width, camCanvas.height);
+        ctx.restore();
+
+        const now = Date.now();
+        if (faceMesh && !isProcessingAI && now - lastAITime > 220) {
+          isProcessingAI = true; lastAITime = now;
+          faceMesh.send({ image: camCanvas }).catch(() => { isProcessingAI = false; });
+        }
+      }
+      animFrameId = requestAnimationFrame(renderCameraLoop);
+    }
+
+    toggleCamBtn.onclick = async () => {
+      if (camActive) {
+        camActive = false; cancelAnimationFrame(animFrameId);
+        if (camStream) camStream.getTracks().forEach(t => t.stop());
+        camStream = null; ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+        toggleCamBtn.textContent = '🎥 روشن کردن ناظر'; toggleCamBtn.className = 'btn-primary';
+        calibrateBtn.disabled = true; overlayMsg.textContent = 'ناظر خاموش شد.';
+        videoBox.classList.remove('alert-border', 'focused-border');
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        overlayMsg.textContent = '⚠️ برای باز شدن دوربین باید سایت را با آدرس HTTPS (مثل گیت‌هاب پیجز) باز کنید.';
+        return;
+      }
+      if (typeof FaceMesh === 'undefined') {
+        overlayMsg.textContent = '⚠️ مدل هوش مصنوعی لود نشد. اینترنت خود را چک کرده و صفحه را رفرش کنید.';
+        return;
+      }
+
+      overlayMsg.textContent = 'در حال اتصال به دوربین و بارگذاری هوش مصنوعی...';
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' }, audio: false
+        });
+        rawVideo.srcObject = camStream;
+        await rawVideo.play();
+
+        if (!faceMesh) {
+          faceMesh = new FaceMesh({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
+          faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
+          faceMesh.onResults(onFaceResults);
+        }
+
+        camActive = true;
+        toggleCamBtn.textContent = '⏹️ خاموش کردن ناظر'; toggleCamBtn.className = 'btn-danger';
+        calibrateBtn.disabled = false;
+        renderCameraLoop();
+      } catch (err) {
+        overlayMsg.textContent = 'خطا در دسترسی به دوربین! اجازه دسترسی (Allow) را تایید کنید.';
+      }
+    };
+
+    // رندر آمار و لیست‌ها
+    function getTodayLogs() { return state.logs.filter(l => l.day === getTodayKey()); }
+
+    function renderStats() {
+      const todayLogs = getTodayLogs();
+      const totalSec = todayLogs.reduce((s, l) => s + l.seconds, 0);
+      const totalTests = todayLogs.reduce((s, l) => s + (l.tests || 0), 0);
+      const dist = state.distractionsByDay[getTodayKey()] || 0;
+
+      document.getElementById('todayTimeVal').textContent = formatTime(totalSec);
+      document.getElementById('todayTestsVal').textContent = `${totalTests} تست`;
+      document.getElementById('distractionCountVal').textContent = `${dist} بار`;
+      document.getElementById('goalHoursLabel').textContent = `هدف: ${state.goalHours} ساعت ✎`;
+      document.getElementById('goalTestsLabel').textContent = `هدف: ${state.goalTests} تست ✎`;
+      document.getElementById('timeProgress').style.width = Math.min(100, Math.round((totalSec / (state.goalHours * 3600)) * 100)) + '%';
+      document.getElementById('testsProgress').style.width = Math.min(100, Math.round((totalTests / Math.max(1, state.goalTests)) * 100)) + '%';
+
+      const kBadge = document.getElementById('konkurBadge');
+      if (state.konkurDate) {
+        const diff = Math.ceil((new Date(state.konkurDate) - new Date()) / 86400000);
+        kBadge.textContent = diff >= 0 ? `⏳ ${diff} روز تا کنکور ✎` : `🎓 روز کنکور! ✎`;
+      } else {
+        kBadge.textContent = '⏳ تنظیم روزشمار کنکور ✎';
+      }
+    }
+
+    function renderChart() {
+      const todayLogs = getTodayLogs();
+      const chartEl = document.getElementById('subjectChart');
+      if (!todayLogs.length) { chartEl.innerHTML = '<div class="empty-msg">هنوز مطالعه‌ای ثبت نشده است.</div>'; return; }
+      const bySub = {}; let maxSec = 1;
+      todayLogs.forEach(l => {
+        if (!bySub[l.subject]) bySub[l.subject] = { sec: 0, tests: 0 };
+        bySub[l.subject].sec += l.seconds; bySub[l.subject].tests += (l.tests || 0);
+        if (bySub[l.subject].sec > maxSec) maxSec = bySub[l.subject].sec;
+      });
+      chartEl.innerHTML = '';
+      Object.entries(bySub).sort((a,b) => b[1].sec - a[1].sec).forEach(([sub, data]) => {
+        const row = document.createElement('div'); row.className = 'chart-row';
+        row.innerHTML = `
+          <div class="chart-meta"><strong>${escapeHtml(sub)}</strong><span>${formatTime(data.sec)} ${data.tests ? `(${data.tests} تست)` : ''}</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.round((data.sec/maxSec)*100)}%; background:var(--primary);"></div></div>`;
+        chartEl.appendChild(row);
+      });
+    }
+
+    function renderLogs() {
+      const todayLogs = getTodayLogs();
+      const el = document.getElementById('logList');
+      if (!todayLogs.length) { el.innerHTML = '<div class="empty-msg">پارت اولت رو شروع کن! 💪</div>'; return; }
+      el.innerHTML = '';
+      todayLogs.forEach(item => {
+        const div = document.createElement('div'); div.className = 'log-item';
+        div.innerHTML = `
+          <div><strong>${escapeHtml(item.subject)}</strong> — ${escapeHtml(item.topic)}
+            <div style="margin-top:4px; font-size:0.75rem; color:var(--muted);">
+              <span class="tag">${escapeHtml(item.type)}</span>${item.tests ? `<span class="tag" style="color:#d8b4fe;">${item.tests} تست</span>` : ''} ${item.timeStr}
+            </div>
+          </div>
+          <div class="row"><strong style="color:#6ee7b7;">${formatTime(item.seconds)}</strong>
+            <button class="btn-ghost btn-sm" style="color:#fca5a5;" onclick="deleteLog(${item.id})">✕</button>
+          </div>`;
+        el.appendChild(div);
+      });
+    }
+    window.deleteLog = (id) => { state.logs = state.logs.filter(l => l.id !== id); saveState(); renderAll(); };
+
+    function renderTasks() {
+      const el = document.getElementById('taskList');
+      if (!state.tasks.length) { el.innerHTML = '<div class="empty-msg">برنامه امروزت رو بنویس ✅</div>'; return; }
+      el.innerHTML = '';
+      state.tasks.forEach(t => {
+        const div = document.createElement('div'); div.className = 'task-item' + (t.done ? ' done' : '');
+        div.innerHTML = `
+          <label class="check-label" style="flex:1;"><input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})"><span>${escapeHtml(t.text)}</span></label>
+          <button class="btn-ghost btn-sm" style="color:#fca5a5;" onclick="deleteTask(${t.id})">✕</button>`;
+        el.appendChild(div);
+      });
+    }
+    document.getElementById('addTaskBtn').onclick = () => {
+      const inp = document.getElementById('taskInput'); const txt = inp.value.trim();
+      if (!txt) return;
+      state.tasks.unshift({ id: Date.now(), text: txt, done: false }); inp.value = ''; saveState(); renderTasks();
+    };
+    document.getElementById('taskInput').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('addTaskBtn').click(); };
+    window.toggleTask = (id) => { const t = state.tasks.find(x => x.id === id); if (t) t.done = !t.done; saveState(); renderTasks(); };
+    window.deleteTask = (id) => { state.tasks = state.tasks.filter(x => x.id !== id); saveState(); renderTasks(); };
+
+    document.getElementById('goalHoursLabel').onclick = () => {
+      const v = prompt('هدف ساعت مطالعه روزانه (مثلاً 10):', state.goalHours);
+      if (v && !isNaN(v) && Number(v) > 0) { state.goalHours = Number(v); saveState(); renderStats(); }
+    };
+    document.getElementById('goalTestsLabel').onclick = () => {
+      const v = prompt('هدف تعداد تست روزانه (مثلاً 150):', state.goalTests);
+      if (v && !isNaN(v) && Number(v) > 0) { state.goalTests = Number(v); saveState(); renderStats(); }
+    };
+    document.getElementById('konkurBadge').onclick = () => {
+      const v = prompt('تاریخ کنکور به میلادی (مثلاً 2027-07-01):', state.konkurDate || '2027-07-01');
+      if (v && !isNaN(Date.parse(v))) { state.konkurDate = v; saveState(); renderStats(); }
+    };
+
+    document.getElementById('copyReportBtn').onclick = async () => {
+      const todayLogs = getTodayLogs();
+      const totalSec = todayLogs.reduce((s, l) => s + l.seconds, 0);
+      const totalTests = todayLogs.reduce((s, l) => s + (l.tests || 0), 0);
+      const dist = state.distractionsByDay[getTodayKey()] || 0;
+      let text = `📊 گزارش مطالعه (${new Date().toLocaleDateString('fa-IR')})\n⏱️ مجموع: ${formatTime(totalSec)}\n📝 تست‌ها: ${totalTests}\n🚨 حواس‌پرتی: ${dist} بار\n\n`;
+      todayLogs.forEach(l => { text += `• ${l.subject} (${l.topic}) | ${l.type} | ${formatTime(l.seconds)}${l.tests ? ` | ${l.tests} تست` : ''}\n`; });
+      try { await navigator.clipboard.writeText(text); showToast('📋 گزارش کپی شد!'); } catch (e) { prompt('کپی کنید:', text); }
+    };
+
+    document.getElementById('exportBtn').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.download = `pansion-${getTodayKey()}.json`; a.click(); showToast('بکاپ دانلود شد 💾');
+    };
+    document.getElementById('clearTodayBtn').onclick = () => {
+      if (!confirm('پارت‌های امروز پاک شوند؟')) return;
+      const today = getTodayKey();
+      state.logs = state.logs.filter(l => l.day !== today); state.distractionsByDay[today] = 0;
+      saveState(); renderAll(); showToast('گزارش امروز پاک شد.');
+    };
+
+    function renderAll() { renderStats(); renderChart(); renderLogs(); renderTasks(); }
+    renderAll();
+  </script>
+</body>
+</html>
